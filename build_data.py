@@ -1,13 +1,18 @@
 # Собирает сжатую базу меток для страницы: на каждый адрес 6 байт SHA-256, рядом список групп (категория, имя, сколько адресов).
 # Источник: github.com/prettydeath/wallet-attribution (внутри OFAC SDN, DefiLlama, GraphSense, eth-labels и др.)
-import csv,gzip,hashlib,io,json,re,sys,os,urllib.request,base64,datetime
+import time,csv,gzip,hashlib,io,json,re,sys,os,urllib.request,base64,datetime
 BASE="https://raw.githubusercontent.com/prettydeath/wallet-attribution/main/data/"; LOC=sys.argv[1] if len(sys.argv)>1 else ""
 NETS={"tron":["tron.csv"],"evm":["ethereum.csv","bsc.csv","arbitrum.csv","polygon.csv","base.csv","optimism.csv"],"bitcoin":["bitcoin.csv.gz"],"ton":["ton.csv"],"solana":["solana.csv"]}
 RISK={"sanctioned","terrorism","ransomware","hack","scam","darknet","extremism","frozen","mixer"}
 CAN=[("HTX",r"\bhtx\b|huobi"),("KuCoin",r"kucoin"),("MEXC",r"\bmexc"),("EXMO",r"\bexmo\b"),("Binance",r"^binance"),("Bybit",r"^bybit"),("OKX",r"^okx|^okex"),("Gate",r"^gate"),("Bitget",r"^bitget"),("BingX",r"^bingx"),("Kraken",r"^kraken"),("Coinbase",r"^coinbase"),("Bitfinex",r"^bitfinex"),("Garantex",r"garantex"),("Bitzlato",r"bitzlato"),("Nobitex",r"nobitex"),("Payeer",r"payeer"),("Hydra",r"^hydra")]
 def rows(f):
     if LOC and os.path.exists(LOC+"/"+f): b=open(LOC+"/"+f,"rb").read()
-    else: b=urllib.request.urlopen(urllib.request.Request(BASE+f,headers={"User-Agent":"allwin-address"}),timeout=120).read()
+    else:
+        for k in range(6):
+            try: b=urllib.request.urlopen(urllib.request.Request(BASE+f,headers={"User-Agent":"allwin-address"}),timeout=120).read(); break
+            except Exception as e:
+                if k==5: raise
+                print("повтор",f,e); time.sleep(10*(k+1))
     if f.endswith(".gz"): b=gzip.decompress(b)
     return csv.DictReader(io.StringIO(b.decode("utf8")))
 def name(r):
